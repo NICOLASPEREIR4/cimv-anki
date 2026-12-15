@@ -5,12 +5,19 @@ from unittest.mock import MagicMock, patch
 
 from cmiv_anki.cli import main
 from cmiv_anki.models import PhrasePair
-from cmiv_anki.pipeline import build_front, plan_cards, summarize
+from cmiv_anki.pipeline import build_back, build_front, plan_cards, summarize
 
 
 def test_build_front_with_and_without_audio() -> None:
     assert build_front("Hi", "01 hi.mp3") == "[sound:01 hi.mp3] Hi"
     assert build_front("Hi", None) == "Hi"
+
+
+def test_build_back_with_and_without_note() -> None:
+    assert build_back("Eu vou.") == "Eu vou."
+    assert build_back("Eu vou.", "  ") == "Eu vou."
+    assert build_back("Eu vou.", "uso informal") == "Eu vou.<br><br>Nota:<br>uso informal"
+    assert build_back("Eu vou.", "linha1\nlinha2") == "Eu vou.<br><br>Nota:<br>linha1<br>linha2"
 
 
 def test_plan_and_summary(tmp_path: Path) -> None:
@@ -107,6 +114,8 @@ def test_real_mode_uses_client(tmp_path: Path) -> None:
     mock_client = MagicMock()
     mock_client.version.return_value = 6
     mock_client.ensure_deck.return_value = False
+    mock_client.model_names.return_value = ["Básico"]
+    mock_client.model_field_names.return_value = ["Frente", "Verso"]
     mock_client.store_media_file.return_value = mp3.name
     mock_client.add_note.return_value = 12345
 

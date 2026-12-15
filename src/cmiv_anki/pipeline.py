@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -49,6 +50,19 @@ def build_front(english: str, audio_name: str | None) -> str:
     return english
 
 
+def build_back(portuguese: str, note: str = "") -> str:
+    """Monta o verso: PT sozinho, ou PT + nota em linhas abaixo (HTML para o Anki)."""
+    cleaned = (note or "").strip()
+    if not cleaned:
+        return portuguese
+    # Nota já pode vir como HTML da toolbar; texto puro vira <br>.
+    if re.search(r"</?[a-zA-Z][^>]*>", cleaned):
+        note_html = cleaned
+    else:
+        note_html = cleaned.replace("\n", "<br>")
+    return f"{portuguese}<br><br>Nota:<br>{note_html}"
+
+
 def plan_cards(
     pairs: list[PhrasePair],
     audio_files: list[Path],
@@ -74,7 +88,8 @@ def plan_cards(
                 pair=pair,
                 match=match,
                 front=build_front(pair.english, audio_name),
-                back=pair.portuguese,
+                back=build_back(pair.portuguese),
+                note="",
                 skipped=skipped,
                 skip_reason=skip_reason,
             )
@@ -170,14 +185,44 @@ def create_notes(
     return created, errors
 
 
-def check_anki(url: str) -> tuple[bool, str]:
-    """Retorna (ok, mensagem) ao consultar AnkiConnect."""
+def list_decks(url: str) -> tuple[bool, str, list[str]]:
+    """Lista decks do Anki via AnkiConnect. Retorna (ok, mensagem, nomes)."""
     client = AnkiClient(url=url)
     try:
+        names = sorted(client.deck_names(), key=str.casefold)
         version = client.version()
-        return True, f"AnkiConnect conectado (versão {version})"
+        return True, f"AnkiConnect conectado (versão {version})", names
     except AnkiConnectError as exc:
-        return False, str(exc)
+        return False, str(exc), []
+
+
+def check_anki(url: str) -> tuple[bool, str]:
+    """Retorna (ok, mensagem) ao consultar AnkiConnect."""
+    ok, msg, _ = list_decks(url)
+    return ok, msg
+
+
+def detect_note_layout(client: AnkiClient) -> tuple[str, str, str]:
+    """Detecta (modelo, campo_frente, campo_verso) a partir do AnkiConnect."""
+    names = client.model_names()
+    if not names:
+        raise AnkiConnectError("Nenhum modelo de nota encontrado no Anki.")
+
+    preferred = ("Básico", "Basic")
+    model = next((n for n in preferred if n in names), names[0])
+    fields = client.model_field_names(model)
+    if len(fields) < 2:
+        raise AnkiConnectError(
+            f"Modelo «{model}» precisa de pelo menos 2 campos (frente e verso)."
+        )
+
+    front_aliases = {"frente", "front"}
+    back_aliases = {"verso", "back"}
+    front = next((f for f in fields if f.casefold() in front_aliases), None)
+    back = next((f for f in fields if f.casefold() in back_aliases), None)
+    if front is None or back is None:
+        front, back = fields[0], fields[1]
+    return model, front, back
 
 
 def create_in_anki(config: PipelineConfig, result: PipelineResult) -> PipelineResult:
@@ -189,13 +234,23 @@ def create_in_anki(config: PipelineConfig, result: PipelineResult) -> PipelineRe
     except AnkiConnectError:
         raise
 
+    use_defaults = (
+        config.model == DEFAULT_MODEL
+        and config.front_field == DEFAULT_FRONT
+        and config.back_field == DEFAULT_BACK
+    )
+    if use_defaults:
+        model, front_field, back_field = detect_note_layout(client)
+    else:
+        model, front_field, back_field = config.model, config.front_field, config.back_field
+
     created, errors = create_notes(
         client,
         result.plans,
         deck=config.deck,
-        model=config.model,
-        front_field=config.front_field,
-        back_field=config.back_field,
+        model=model,
+        front_field=front_field,
+        back_field=back_field,
         tags=list(config.tags or []),
     )
     summary = summarize(result.plans, created=created, exported=result.summary.exported)
@@ -220,8 +275,11 @@ __all__ = [
     "PdfExtractError",
     "AnkiConnectError",
     "build_front",
+    "build_back",
     "build_plan",
     "check_anki",
+    "list_decks",
+    "detect_note_layout",
     "create_in_anki",
     "create_notes",
     "export_plans",

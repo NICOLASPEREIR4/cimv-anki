@@ -12,7 +12,9 @@ from cmiv_anki.pipeline import (
     build_plan,
     check_anki,
     create_in_anki,
+    detect_note_layout,
     export_plans,
+    list_decks,
 )
 
 
@@ -53,6 +55,7 @@ def test_export_plans(tmp_path: Path) -> None:
 
 def test_check_anki_ok() -> None:
     mock = MagicMock()
+    mock.deck_names.return_value = ["B", "A"]
     mock.version.return_value = 6
     with patch("cmiv_anki.pipeline.AnkiClient", return_value=mock):
         ok, msg = check_anki("http://127.0.0.1:8765")
@@ -62,11 +65,61 @@ def test_check_anki_ok() -> None:
 
 def test_check_anki_fail() -> None:
     mock = MagicMock()
-    mock.version.side_effect = AnkiConnectError("offline")
+    mock.deck_names.side_effect = AnkiConnectError("offline")
     with patch("cmiv_anki.pipeline.AnkiClient", return_value=mock):
         ok, msg = check_anki("http://127.0.0.1:8765")
     assert ok is False
     assert "offline" in msg
+
+
+def test_list_decks_ok() -> None:
+    mock = MagicMock()
+    mock.deck_names.return_value = ["Zebra", "alpha", "Beta"]
+    mock.version.return_value = 6
+    with patch("cmiv_anki.pipeline.AnkiClient", return_value=mock):
+        ok, msg, names = list_decks("http://127.0.0.1:8765")
+    assert ok is True
+    assert "6" in msg
+    assert names == ["alpha", "Beta", "Zebra"]
+
+
+def test_list_decks_fail() -> None:
+    mock = MagicMock()
+    mock.deck_names.side_effect = AnkiConnectError("offline")
+    with patch("cmiv_anki.pipeline.AnkiClient", return_value=mock):
+        ok, msg, names = list_decks("http://127.0.0.1:8765")
+    assert ok is False
+    assert "offline" in msg
+    assert names == []
+
+
+def test_detect_note_layout_basico() -> None:
+    mock = MagicMock()
+    mock.model_names.return_value = ["Cloze", "Básico"]
+    mock.model_field_names.return_value = ["Frente", "Verso"]
+    assert detect_note_layout(mock) == ("Básico", "Frente", "Verso")
+    mock.model_field_names.assert_called_once_with("Básico")
+
+
+def test_detect_note_layout_basic_en() -> None:
+    mock = MagicMock()
+    mock.model_names.return_value = ["Basic", "Cloze"]
+    mock.model_field_names.return_value = ["Front", "Back"]
+    assert detect_note_layout(mock) == ("Basic", "Front", "Back")
+
+
+def test_detect_note_layout_fallback_first_fields() -> None:
+    mock = MagicMock()
+    mock.model_names.return_value = ["Custom"]
+    mock.model_field_names.return_value = ["Pergunta", "Resposta", "Extra"]
+    assert detect_note_layout(mock) == ("Custom", "Pergunta", "Resposta")
+
+
+def test_detect_note_layout_no_models() -> None:
+    mock = MagicMock()
+    mock.model_names.return_value = []
+    with pytest.raises(AnkiConnectError, match="Nenhum modelo"):
+        detect_note_layout(mock)
 
 
 def test_create_in_anki(tmp_path: Path) -> None:
@@ -81,6 +134,8 @@ def test_create_in_anki(tmp_path: Path) -> None:
     mock = MagicMock()
     mock.version.return_value = 6
     mock.ensure_deck.return_value = True
+    mock.model_names.return_value = ["Básico"]
+    mock.model_field_names.return_value = ["Frente", "Verso"]
     mock.store_media_file.return_value = mp3.name
     mock.add_note.return_value = 1
 
@@ -94,6 +149,10 @@ def test_create_in_anki(tmp_path: Path) -> None:
 
     assert result.summary.created == 1
     mock.add_note.assert_called_once()
+    note_kwargs = mock.add_note.call_args.kwargs
+    assert note_kwargs["model_name"] == "Básico"
+    assert note_kwargs["fields"]["Frente"]
+    assert note_kwargs["fields"]["Verso"] == "Eu vou dar!"
 
 
 def test_gui_tag_parser() -> None:

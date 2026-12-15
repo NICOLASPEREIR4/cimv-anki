@@ -33,6 +33,7 @@ class CardPlan:
     match: AudioMatch
     front: str
     back: str
+    note: str = ""
     skipped: bool = False
     skip_reason: str | None = None
 

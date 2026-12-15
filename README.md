@@ -37,10 +37,13 @@ python -m cmiv_anki.gui
 # ou, após install: cmiv-anki-gui
 ```
 
-Na janela: escolha o PDF e a pasta de MP3s → **Pré-visualizar** (offline) → revise o casamento → **Exportar .txt** e/ou **Criar no Anki**.
+Na janela: escolha o PDF e a pasta de MP3s → **Pré-visualizar** (offline) → revise o casamento (e notas manuais opcionais) → **Exportar .txt** e/ou **Criar no Anki**.
 
 - Pré-visualizar **não** fala com o AnkiConnect.
-- Tags ficam vazias por padrão (campo opcional em “Opções avançadas”).
+- Modelo e campos das cartas são detectados automaticamente no Anki ao **Criar no Anki**.
+- **Ir para o Anki** abre o app; passe o mouse no status AnkiConnect para ver a URL.
+- Na prévia: editar EN/PT, nota multilinha, **ouvir** o áudio e **excluir** cartas.
+- A seção “Texto para treinamento” do PDF é ignorada (só o “linha a linha”).
 - Últimos caminhos/deck ficam lembrados em `~/.config/cmiv-anki/ui.json`.
 
 ## Uso via CLI

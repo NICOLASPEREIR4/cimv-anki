@@ -48,6 +48,12 @@ class AnkiClient:
     def deck_names(self) -> list[str]:
         return list(self.request("deckNames") or [])
 
+    def model_names(self) -> list[str]:
+        return list(self.request("modelNames") or [])
+
+    def model_field_names(self, model: str) -> list[str]:
+        return list(self.request("modelFieldNames", modelName=model) or [])
+
     def create_deck(self, deck: str) -> Any:
         return self.request("createDeck", deck=deck)
 

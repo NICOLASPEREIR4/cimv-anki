@@ -11,7 +11,6 @@ from cmiv_anki.models import PhrasePair
 
 HEADER_HINTS = (
     "texto linha a linha",
-    "texto para treinamento",
     "curso de inglês",
     "mairo vergara",
     "cimv",
@@ -21,6 +20,11 @@ HEADER_HINTS = (
     "part 0",
     "©",
     "copyright",
+)
+
+# Seção pós “linha a linha”: texto contínuo — não gera cartas.
+STOP_SECTION_HINTS = (
+    "texto para treinamento",
 )
 
 # Palavras-função comuns em inglês (evita casar PT por acaso).
@@ -60,6 +64,21 @@ def _is_header(line: str) -> bool:
     if len(lower) < 3:
         return True
     return any(hint in lower for hint in HEADER_HINTS)
+
+
+def _is_stop_section(line: str) -> bool:
+    lower = line.lower().strip()
+    return any(hint in lower for hint in STOP_SECTION_HINTS)
+
+
+def _is_junk_line(line: str) -> bool:
+    """Códigos / ruído do PDF (ex.: =gjMxgDN2IzMxQjM)."""
+    letters = sum(1 for c in line if c.isalpha())
+    if letters < 4:
+        return True
+    if letters / max(len(line), 1) < 0.4:
+        return True
+    return False
 
 
 def _en_score(line: str) -> float:
@@ -128,24 +147,27 @@ def extract_pairs_from_lines(lines: list[str]) -> list[PhrasePair]:
     Converte linhas brutas em pares EN→PT.
 
     Estratégia: linha que parece EN seguida da próxima que parece PT.
+    Para ao encontrar a seção “Texto para treinamento” (texto contínuo).
     """
     pairs: list[PhrasePair] = []
     i = 0
     while i < len(lines):
         line = lines[i]
-        if _is_header(line):
+        if _is_stop_section(line):
+            break
+        if _is_header(line) or _is_junk_line(line):
             i += 1
             continue
 
         if _looks_like_english(line) and i + 1 < len(lines):
             nxt = lines[i + 1]
-            if _is_header(nxt):
+            if _is_stop_section(nxt):
+                break
+            if _is_header(nxt) or _is_junk_line(nxt):
                 i += 1
                 continue
-            # Aceita PT claro; rejeita se a “tradução” também parece EN forte.
-            if _looks_like_portuguese(nxt) or (
-                not _looks_like_english(nxt) and _pt_score(nxt) >= 0.15
-            ):
+            # Só aceita PT claro (evita códigos / fragmentos da seção de treino).
+            if _looks_like_portuguese(nxt):
                 en = _clean(line)
                 pt = _clean(nxt)
                 if len(en) > 5 and len(pt) > 3:
