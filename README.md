@@ -1,6 +1,6 @@
 # CMIV → Anki
 
-CLI local em Python que transforma o PDF **“Texto linha a linha”** do Curso de Inglês Mairo Vergara (CMIV/CIMV 5.0) + pasta de MP3s em cartas do Anki (modelo **Básico**), via [AnkiConnect](https://ankiweb.net/shared/info/2055492159).
+CLI e **interface gráfica** (CustomTkinter) locais em Python que transformam o PDF **“Texto linha a linha”** do Curso de Inglês Mairo Vergara (CMIV/CIMV 5.0) + pasta de MP3s em cartas do Anki (modelo **Básico**), via [AnkiConnect](https://ankiweb.net/shared/info/2055492159).
 
 ## Formato das cartas
 
@@ -18,7 +18,7 @@ CLI local em Python que transforma o PDF **“Texto linha a linha”** do Curso 
 - Python 3.10+
 - Anki aberto (apenas no modo de criação real)
 - Add-on **AnkiConnect** — código `2055492159`
-- Dependências: `pdfplumber`, `requests`
+- Dependências: `pdfplumber`, `requests`, `customtkinter`
 
 ## Instalação
 
@@ -30,7 +30,20 @@ pip install -e ".[dev]"
 # ou: pip install -r requirements.txt && pip install -e .
 ```
 
-## Uso
+## Interface gráfica (recomendado no Mac)
+
+```bash
+python -m cmiv_anki.gui
+# ou, após install: cmiv-anki-gui
+```
+
+Na janela: escolha o PDF e a pasta de MP3s → **Pré-visualizar** (offline) → revise o casamento → **Exportar .txt** e/ou **Criar no Anki**.
+
+- Pré-visualizar **não** fala com o AnkiConnect.
+- Tags ficam vazias por padrão (campo opcional em “Opções avançadas”).
+- Últimos caminhos/deck ficam lembrados em `~/.config/cmiv-anki/ui.json`.
+
+## Uso via CLI
 
 ### Pré-visualização offline (recomendado primeiro)
 

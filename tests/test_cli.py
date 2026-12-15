@@ -3,8 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from cmiv_anki.cli import build_front, main, plan_cards, summarize
+from cmiv_anki.cli import main
 from cmiv_anki.models import PhrasePair
+from cmiv_anki.pipeline import build_front, plan_cards, summarize
 
 
 def test_build_front_with_and_without_audio() -> None:
@@ -36,7 +37,6 @@ def test_default_tags_empty() -> None:
 
 
 def test_dry_run_never_touches_anki(tmp_path: Path, capsys) -> None:
-    # Fixture de linhas → precisamos de um PDF real ou mock da extração.
     pdf = tmp_path / "dummy.pdf"
     pdf.write_bytes(b"%PDF-1.4")
     audio_dir = tmp_path / "audios"
@@ -46,8 +46,8 @@ def test_dry_run_never_touches_anki(tmp_path: Path, capsys) -> None:
     pairs = [PhrasePair("I'll give him anything!", "Eu vou dar!", 1)]
 
     with (
-        patch("cmiv_anki.cli.extract_pairs_from_pdf", return_value=pairs),
-        patch("cmiv_anki.cli.AnkiClient") as client_cls,
+        patch("cmiv_anki.pipeline.extract_pairs_from_pdf", return_value=pairs),
+        patch("cmiv_anki.pipeline.AnkiClient") as client_cls,
     ):
         code = main(
             [
@@ -75,7 +75,7 @@ def test_dry_run_with_export(tmp_path: Path) -> None:
     export_path = tmp_path / "out.txt"
     pairs = [PhrasePair("I'll give him anything!", "Eu vou dar!", 1)]
 
-    with patch("cmiv_anki.cli.extract_pairs_from_pdf", return_value=pairs):
+    with patch("cmiv_anki.pipeline.extract_pairs_from_pdf", return_value=pairs):
         code = main(
             [
                 "--pdf",
@@ -111,8 +111,8 @@ def test_real_mode_uses_client(tmp_path: Path) -> None:
     mock_client.add_note.return_value = 12345
 
     with (
-        patch("cmiv_anki.cli.extract_pairs_from_pdf", return_value=pairs),
-        patch("cmiv_anki.cli.AnkiClient", return_value=mock_client),
+        patch("cmiv_anki.pipeline.extract_pairs_from_pdf", return_value=pairs),
+        patch("cmiv_anki.pipeline.AnkiClient", return_value=mock_client),
     ):
         code = main(
             [
